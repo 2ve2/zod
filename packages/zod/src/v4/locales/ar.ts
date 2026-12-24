@@ -3,15 +3,15 @@ import type * as errors from "../core/errors.js";
 import * as util from "../core/util.js";
 
 const error: () => errors.$ZodErrorMap = () => {
-  const Sizable: Record<string, { unit: string; verb: string }> = {
-    string: { unit: "حرف", verb: "أن يحوي" },
-    file: { unit: "بايت", verb: "أن يحوي" },
-    array: { unit: "عنصر", verb: "أن يحوي" },
-    set: { unit: "عنصر", verb: "أن يحوي" },
-    map: { unit: "عنصر", verb: "أن يحوي" },
+  const Sizable: Record<string, { unit: string; verb: string; subject: string }> = {
+    string: { unit: "أحرف", verb: "أن يحوي", subject: "بالنص" },
+    file: { unit: "بايت", verb: "أن يحوي", subject: "بالملف" },
+    array: { unit: "عناصر", verb: "أن تحوي", subject: "بالمصفوفة" },
+    set: { unit: "عناصر", verb: "أن تحوي", subject: "بالمجموعة" },
+    map: { unit: "عناصر", verb: "أن تحوي", subject: "بالخريطة" },
   };
 
-  function getSizing(origin: string): { unit: string; verb: string } | null {
+  function getSizing(origin: string): { unit: string; verb: string; subject: string } | null {
     return Sizable[origin] ?? null;
   }
 
@@ -41,8 +41,8 @@ const error: () => errors.$ZodErrorMap = () => {
     mac: "عنوان MAC",
     cidrv4: "مدى عناوين بصيغة IPv4",
     cidrv6: "مدى عناوين بصيغة IPv6",
-    base64: "نَص بترميز base64-encoded",
-    base64url: "نَص بترميز base64url-encoded",
+    base64: "نَص بترميز base64",
+    base64url: "نَص بترميز base64url",
     json_string: "نَص على هيئة JSON",
     e164: "رقم هاتف بمعيار E.164",
     credit_card: "رقم بطاقة الائتمان",
@@ -55,6 +55,19 @@ const error: () => errors.$ZodErrorMap = () => {
   const TypeDictionary: {
     [k in errors.$ZodInvalidTypeExpected | (string & {})]?: string;
   } = {
+    string: "نص",
+    number: "رقم",
+    int: "عدد صحيح",
+    boolean: "قيمة منطقية",
+    bigint: "عدد صحيح كبير",
+    symbol: "رمز",
+    date: "تاريخ",
+    array: "مصفوفة",
+    object: "كائن",
+    set: "مجموعة",
+    map: "خريطة",
+    file: "ملف",
+    function: "دالة",
     nan: "NaN",
   };
 
@@ -77,17 +90,17 @@ const error: () => errors.$ZodErrorMap = () => {
         const adj = issue.inclusive ? "<=" : "<";
         const sizing = getSizing(issue.origin);
         if (sizing)
-          return ` أكبر من اللازم: يفترض أن تكون ${issue.origin ?? "القيمة"} ${adj} ${issue.maximum.toString()} ${sizing.unit ?? "عنصر"}`;
-        return `أكبر من اللازم: يفترض أن تكون ${issue.origin ?? "القيمة"} ${adj} ${issue.maximum.toString()}`;
+          return `أكبر من اللازم: يفترض ${sizing.subject} ${sizing.verb} ${adj} ${issue.maximum.toString()} ${sizing.unit}`;
+        return `أكبر من اللازم: يفترض أن تكون القيمة ${adj} ${issue.maximum.toString()}`;
       }
       case "too_small": {
         const adj = issue.inclusive ? ">=" : ">";
         const sizing = getSizing(issue.origin);
         if (sizing) {
-          return `أصغر من اللازم: يفترض لـ ${issue.origin} أن يكون ${adj} ${issue.minimum.toString()} ${sizing.unit}`;
+          return `أصغر من اللازم: يفترض ${sizing.subject} ${sizing.verb} ${adj} ${issue.minimum.toString()} ${sizing.unit}`;
         }
 
-        return `أصغر من اللازم: يفترض لـ ${issue.origin} أن يكون ${adj} ${issue.minimum.toString()}`;
+        return `أصغر من اللازم: يفترض أن تكون القيمة ${adj} ${issue.minimum.toString()}`;
       }
       case "invalid_format": {
         const _issue = issue as errors.$ZodStringFormatIssues;
@@ -102,11 +115,11 @@ const error: () => errors.$ZodErrorMap = () => {
       case "unrecognized_keys":
         return `معرف${issue.keys.length > 1 ? "ات" : ""} غريب${issue.keys.length > 1 ? "ة" : ""}: ${util.joinValues(issue.keys, "، ")}`;
       case "invalid_key":
-        return `معرف غير مقبول في ${issue.origin}`;
+        return `معرف غير مقبول في ${TypeDictionary[issue.origin] ?? issue.origin}`;
       case "invalid_union":
         return "مدخل غير مقبول";
       case "invalid_element":
-        return `مدخل غير مقبول في ${issue.origin}`;
+        return `مدخل غير مقبول في ${TypeDictionary[issue.origin] ?? issue.origin}`;
       default:
         return "مدخل غير مقبول";
     }
